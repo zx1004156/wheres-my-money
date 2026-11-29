@@ -1,4 +1,4 @@
--- Kakeibo 記帳本：Supabase 資料庫設定
+-- Where's My Money：Supabase 資料庫設定
 -- 用法：Supabase 後台 → SQL Editor → 貼上全部 → Run
 
 create table if not exists public.transactions (
@@ -6,13 +6,18 @@ create table if not exists public.transactions (
   user_id     uuid not null default auth.uid()
               references auth.users(id) on delete cascade,
   type        text not null check (type in ('expense', 'income')),
-  amount      integer not null check (amount > 0),      -- 日圓，整數
+  amount      numeric(14,2) not null check (amount > 0), -- 預留小數（美元等），日圓存整數
+  currency    text not null default 'JPY'
+              check (currency ~ '^[A-Z]{3}$'),           -- ISO 幣別代碼：JPY / TWD / USD …
   category    text not null,
   note        text,
   date        date not null,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
+
+-- 舊版（沒有幣別欄位）升級用，新建的話不影響
+alter table public.transactions add column if not exists currency text not null default 'JPY';
 
 create index if not exists transactions_user_date_idx
   on public.transactions (user_id, date);
@@ -50,8 +55,8 @@ exception when duplicate_object then null;
 end $$;
 
 -- ===== 練習用 SQL：每月各分類支出 =====
--- select to_char(date, 'YYYY-MM') as month, category, sum(amount) as total
+-- select to_char(date, 'YYYY-MM') as month, currency, category, sum(amount) as total
 -- from public.transactions
 -- where type = 'expense'
--- group by 1, 2
--- order by 1 desc, 3 desc;
+-- group by 1, 2, 3
+-- order by 1 desc, 4 desc;

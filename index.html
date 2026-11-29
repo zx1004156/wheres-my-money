@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2f6f5e">
-<title>Kakeibo 記帳本</title>
+<title>Where's My Money</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -76,7 +76,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Kakeibo 記帳本</h1>
+    <h1>Where's My Money</h1>
     <div>
       <span id="status" class="status"></span>
       <button id="logoutBtn" class="link hidden">登出</button>
@@ -101,7 +101,10 @@
     <div class="card">
       <div class="month">
         <button id="prevMonth" aria-label="上個月">‹</button>
-        <strong id="monthLabel"></strong>
+        <div style="text-align:center">
+          <strong id="monthLabel"></strong>
+          <select id="viewCurrency" style="width:auto;padding:4px 8px;margin-top:4px;font-size:13px"></select>
+        </div>
         <button id="nextMonth" aria-label="下個月">›</button>
       </div>
       <div class="totals">
@@ -127,7 +130,11 @@
       <button type="button" data-type="expense" class="e">支出</button>
       <button type="button" data-type="income" class="i">收入</button>
     </div>
-    <label>金額（円）</label>
+    <div id="currencyField">
+      <label>幣別</label>
+      <select id="currency"></select>
+    </div>
+    <label id="amountLabel">金額</label>
     <input id="amount" class="amount-input" type="number" inputmode="numeric" min="1" step="1" required>
     <label>分類</label>
     <div id="chips" class="chips"></div>

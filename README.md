@@ -1,4 +1,4 @@
-# Kakeibo 記帳本
+# Where's My Money
 
 GitHub Pages + Supabase 的記帳網頁。筆電、手機同步，沒網路也能記（連上網自動補傳）。
 
@@ -34,12 +34,16 @@ GitHub Pages + Supabase 的記帳網頁。筆電、手機同步，沒網路也�
    ⚠ 不要填 service_role / secret key
 
 6. **上傳到 GitHub**
-   新 repo（例：kakeibo）→ 上傳全部檔案 → Settings → Pages → Branch: main → Save
-   網址：`https://zx1004156.github.io/kakeibo/`
+   新 repo（例：wheres-my-money）→ 上傳全部檔案 → Settings → Pages → Branch: main → Save
+   網址：`https://zx1004156.github.io/wheres-my-money/`
 
 7. **手機加到主畫面**
    用手機瀏覽器打開網址 → 選單 →「加到主畫面」
 
+## 幣別
+目前只開日圓。要加台幣：`app.js` 的 `ENABLED_CURRENCIES` 改成 `['JPY', 'TWD']`，
+新增表單和月份旁邊就會出現幣別選單，統計依幣別分開算。
+
 ## 注意
 - Supabase 免費專案 **7 天沒使用會暫停**，到後台按 Restore 即可（資料不會不見）
-- 修改程式後如果手機沒更新：把 `sw.js` 裡的 `kakeibo-v1` 改成 `v2`
+- 修改程式後如果手機沒更新：把 `sw.js` 裡的 `wmm-v1` 改成 `wmm-v2`

@@ -5,6 +5,17 @@ const CATEGORIES = {
   expense: ['餐飲', '交通', '日用品', '房租', '水電瓦斯', '通訊', '娛樂', '購物', '醫療', '學習', '其他'],
   income: ['薪水', '打工', '獎學金', '其他'],
 };
+// ===== 幣別 =====
+// 之後要加台幣：在 ENABLED_CURRENCIES 加上 'TWD' 就會出現幣別選單
+const CURRENCIES = {
+  JPY: { label: '日圓', symbol: '¥', decimals: 0 },
+  TWD: { label: '台幣', symbol: 'NT$', decimals: 0 },
+  USD: { label: '美元', symbol: 'US$', decimals: 2 },
+};
+const ENABLED_CURRENCIES = ['JPY'];
+const DEFAULT_CURRENCY = 'JPY';
+const MULTI = ENABLED_CURRENCIES.length > 1;
+
 const DEMO = !SUPABASE_URL || !SUPABASE_ANON_KEY;
 const TABLE = 'transactions';
 
@@ -20,14 +31,20 @@ const state = {
   items: new Map(),   // id -> row（本機快取）
   queue: [],          // 待上傳的操作 [{op:'upsert', row} | {op:'delete', id}]
   month: firstOfMonth(new Date()),
+  currency: DEFAULT_CURRENCY,   // 目前顯示的幣別（統計依幣別分開算）
   flushing: false,
   editing: null,      // 正在編輯的 row
-  form: { type: 'expense', category: CATEGORIES.expense[0] },
+  form: { type: 'expense', category: CATEGORIES.expense[0], currency: DEFAULT_CURRENCY },
   channel: null,
 };
 
 const $ = (id) => document.getElementById(id);
-const yen = (n) => '¥' + n.toLocaleString('ja-JP');
+const curOf = (r) => r.currency || DEFAULT_CURRENCY;
+function money(n, cur = state.currency) {
+  const c = CURRENCIES[cur] || { symbol: cur + ' ', decimals: 2 };
+  const sign = n < 0 ? '-' : '';
+  return sign + c.symbol + Math.abs(n).toLocaleString('ja-JP', { minimumFractionDigits: c.decimals, maximumFractionDigits: c.decimals });
+}
 
 // ===== 日期工具 =====
 function firstOfMonth(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
@@ -40,7 +57,7 @@ function monthRange(m) {
 }
 
 // ===== 本機儲存（localStorage）=====
-const key = (name) => `kakeibo.${state.userId}.${name}`;
+const key = (name) => `wmm.${state.userId}.${name}`;
 function saveLocal() {
   try {
     localStorage.setItem(key('items'), JSON.stringify([...state.items.values()]));
@@ -155,7 +172,7 @@ function render() {
   $('monthLabel').textContent = `${m.getFullYear()} 年 ${m.getMonth() + 1} 月`;
   const [from, to] = monthRange(m);
   const rows = [...state.items.values()]
-    .filter((r) => r.date >= from && r.date <= to)
+    .filter((r) => r.date >= from && r.date <= to && curOf(r) === state.currency)
     .sort((a, b) => b.date.localeCompare(a.date) || (b.created_at || '').localeCompare(a.created_at || ''));
 
   let exp = 0, inc = 0;
@@ -164,9 +181,9 @@ function render() {
     if (r.type === 'expense') { exp += r.amount; byCat[r.category] = (byCat[r.category] || 0) + r.amount; }
     else inc += r.amount;
   }
-  $('sumExp').textContent = yen(exp);
-  $('sumInc').textContent = yen(inc);
-  $('sumBal').textContent = yen(inc - exp);
+  $('sumExp').textContent = money(exp);
+  $('sumInc').textContent = money(inc);
+  $('sumBal').textContent = money(inc - exp);
 
   // 分類長條
   const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
@@ -178,7 +195,7 @@ function render() {
     const name = document.createElement('span'); name.textContent = c;
     const bar = document.createElement('div'); bar.className = 'bar';
     const fill = document.createElement('i'); fill.style.width = `${(v / exp) * 100}%`; bar.append(fill);
-    const val = document.createElement('span'); val.className = 'v'; val.textContent = yen(v);
+    const val = document.createElement('span'); val.className = 'v'; val.textContent = money(v);
     row.append(name, bar, val);
     return row;
   }));
@@ -200,7 +217,7 @@ function render() {
       const h = document.createElement('div'); h.className = 'day';
       const l = document.createElement('span');
       l.textContent = `${d.getMonth() + 1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）`;
-      const rr = document.createElement('span'); rr.textContent = dayExp ? `支出 ${yen(dayExp)}` : '';
+      const rr = document.createElement('span'); rr.textContent = dayExp ? `支出 ${money(dayExp)}` : '';
       h.append(l, rr);
       frag.append(h);
       dayBox = document.createElement('div');
@@ -211,7 +228,7 @@ function render() {
     const note = document.createElement('span'); note.className = 'note'; note.textContent = r.note || '';
     const amt = document.createElement('span');
     amt.className = 'amt ' + (r.type === 'expense' ? 'exp' : 'inc');
-    amt.textContent = (r.type === 'expense' ? '-' : '+') + yen(r.amount);
+    amt.textContent = (r.type === 'expense' ? '-' : '+') + money(r.amount, curOf(r));
     it.append(cat, note);
     if (pending.has(r.id)) { const p = document.createElement('span'); p.className = 'pending'; p.textContent = '待同步'; it.append(p); }
     it.append(amt);
@@ -236,10 +253,20 @@ function setType(type) {
   }));
 }
 
+function setCurrency(cur) {
+  state.form.currency = cur;
+  $('currency').value = cur;
+  const d = CURRENCIES[cur].decimals;
+  $('amount').step = d ? String(10 ** -d) : '1';
+  $('amount').inputMode = d ? 'decimal' : 'numeric';
+  $('amountLabel').textContent = `金額（${CURRENCIES[cur].label}）`;
+}
+
 function openForm(row = null) {
   state.editing = row;
   state.form.category = row?.category || CATEGORIES[row?.type || 'expense'][0];
   setType(row?.type || 'expense');
+  setCurrency(row ? curOf(row) : state.currency);
   $('amount').value = row?.amount ?? '';
   // 新增時：看的是這個月就預設今天，不是的話預設該月 1 號
   const today = new Date();
@@ -255,7 +282,8 @@ function closeForm() { $('sheetBg').classList.add('hidden'); state.editing = nul
 
 $('txForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  const amount = parseInt($('amount').value, 10);
+  const d = CURRENCIES[state.form.currency].decimals;
+  const amount = Math.round(parseFloat($('amount').value) * 10 ** d) / 10 ** d;
   if (!(amount > 0)) { $('formMsg').textContent = '請輸入金額'; return; }
   const now = new Date().toISOString();
   const row = {
@@ -263,6 +291,7 @@ $('txForm').addEventListener('submit', (e) => {
     user_id: state.userId,
     type: state.form.type,
     amount,
+    currency: state.form.currency,
     category: state.form.category,
     note: $('note').value.trim() || null,
     date: $('date').value,
@@ -278,6 +307,15 @@ $('deleteBtn').addEventListener('click', () => {
 $('cancelBtn').addEventListener('click', closeForm);
 $('sheetBg').addEventListener('click', (e) => { if (e.target === $('sheetBg')) closeForm(); });
 document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => setType(b.dataset.type)));
+// 幣別選單（只有一種幣別時隱藏）
+for (const id of ['currency', 'viewCurrency']) {
+  $(id).replaceChildren(...ENABLED_CURRENCIES.map((c) => new Option(`${CURRENCIES[c].label} ${c}`, c)));
+}
+$('currencyField').classList.toggle('hidden', !MULTI);
+$('viewCurrency').classList.toggle('hidden', !MULTI);
+$('currency').addEventListener('change', (e) => setCurrency(e.target.value));
+$('viewCurrency').addEventListener('change', (e) => { state.currency = e.target.value; render(); });
+
 $('fab').addEventListener('click', () => openForm());
 
 $('prevMonth').addEventListener('click', () => { state.month = new Date(state.month.getFullYear(), state.month.getMonth() - 1, 1); render(); fetchMonth(); });
@@ -286,7 +324,7 @@ $('nextMonth').addEventListener('click', () => { state.month = new Date(state.mo
 // ===== 登入／登出 =====
 function showMain(userId) {
   state.userId = userId;
-  localStorage.setItem('kakeibo.lastUser', userId);
+  localStorage.setItem('wmm.lastUser', userId);
   loadLocal();
   $('loginView').classList.add('hidden');
   $('mainView').classList.remove('hidden');
@@ -318,7 +356,7 @@ $('logoutBtn').addEventListener('click', async () => {
   if (state.queue.length && !confirm(`還有 ${state.queue.length} 筆沒同步，登出會遺失。確定登出？`)) return;
   localStorage.removeItem(key('items'));
   localStorage.removeItem(key('queue'));
-  localStorage.removeItem('kakeibo.lastUser');
+  localStorage.removeItem('wmm.lastUser');
   if (state.channel) { sb.removeChannel(state.channel); state.channel = null; }
   await sb.auth.signOut();
   showLogin();
@@ -339,7 +377,7 @@ if (DEMO) {
   showMain('demo');
 } else {
   const { data } = await sb.auth.getSession();
-  const last = localStorage.getItem('kakeibo.lastUser');
+  const last = localStorage.getItem('wmm.lastUser');
   if (data.session) showMain(data.session.user.id);
   else if (!navigator.onLine && last) showMain(last);   // 離線時用上次的帳號先記
   else showLogin();

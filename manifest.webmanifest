@@ -1,6 +1,6 @@
 {
-  "name": "Kakeibo 記帳本",
-  "short_name": "記帳本",
+  "name": "Where's My Money",
+  "short_name": "My Money",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
