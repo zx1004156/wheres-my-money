@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f6f5e">
+<title>Kakeibo 記帳本</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+  :root {
+    --bg: #f4f2ee; --card: #fff; --text: #222; --muted: #777; --line: #e5e1da;
+    --main: #2f6f5e; --exp: #c4513f; --inc: #2f7fbf; --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161716; --card: #222423; --text: #eee; --muted: #999; --line: #333; --main: #5fb39b; --exp: #e57b6a; --inc: #6db3ea; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Noto Sans TC", "Hiragino Sans", "Microsoft JhengHei", sans-serif; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 12px 14px 96px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 6px 2px 12px; }
+  header h1 { font-size: 18px; margin: 0; }
+  .status { font-size: 12px; color: var(--muted); }
+  .status.warn { color: var(--exp); }
+  .card { background: var(--card); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; border: 1px solid var(--line); }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; border-radius: 10px; padding: 10px 14px; background: var(--line); }
+  button.primary { background: var(--main); color: #fff; }
+  button.link { background: none; padding: 4px 6px; color: var(--muted); font-size: 13px; }
+  input, select { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  .hidden { display: none !important; }
+
+  /* 月份與統計 */
+  .month { display: flex; align-items: center; justify-content: space-between; }
+  .month strong { font-size: 17px; }
+  .totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; text-align: center; }
+  .totals div span { display: block; font-size: 12px; color: var(--muted); }
+  .totals div b { font-size: 17px; }
+  .exp { color: var(--exp); } .inc { color: var(--inc); }
+  .bar-row { display: grid; grid-template-columns: 70px 1fr 80px; gap: 8px; align-items: center; font-size: 13px; margin: 6px 0; }
+  .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--exp); border-radius: 4px; }
+  .bar-row .v { text-align: right; }
+
+  /* 明細 */
+  .day { font-size: 12px; color: var(--muted); margin: 12px 2px 4px; display: flex; justify-content: space-between; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .item:last-child { border-bottom: 0; }
+  .item .cat { font-size: 13px; padding: 3px 8px; border-radius: 8px; background: var(--bg); white-space: nowrap; }
+  .item .note { flex: 1; font-size: 14px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .amt { font-weight: 600; white-space: nowrap; }
+  .item .pending { font-size: 11px; color: var(--muted); }
+  .empty { text-align: center; color: var(--muted); padding: 24px 0; font-size: 14px; }
+
+  /* 新增按鈕與表單 */
+  .fab { position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom)); width: 58px; height: 58px;
+    border-radius: 50%; font-size: 30px; background: var(--main); color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+  .sheet { background: var(--card); width: 100%; max-width: 560px; border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); max-height: 92vh; overflow: auto; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .seg button.on.e { background: var(--exp); color: #fff; }
+  .seg button.on.i { background: var(--inc); color: #fff; }
+  .amount-input { font-size: 28px; font-weight: 600; text-align: right; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { padding: 7px 11px; font-size: 14px; }
+  .chips button.on { background: var(--main); color: #fff; }
+  .row { display: flex; gap: 8px; margin-top: 16px; }
+  .row button { flex: 1; }
+  .del { background: none; color: var(--exp); }
+  .msg { font-size: 13px; color: var(--exp); margin-top: 8px; min-height: 1em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Kakeibo 記帳本</h1>
+    <div>
+      <span id="status" class="status"></span>
+      <button id="logoutBtn" class="link hidden">登出</button>
+    </div>
+  </header>
+
+  <!-- 登入 -->
+  <section id="loginView" class="card hidden">
+    <h2 style="margin:0 0 4px;font-size:17px">登入</h2>
+    <form id="loginForm">
+      <label>Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label>密碼</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <div class="row"><button class="primary" type="submit">登入</button></div>
+      <div id="loginMsg" class="msg"></div>
+    </form>
+  </section>
+
+  <!-- 主畫面 -->
+  <section id="mainView" class="hidden">
+    <div class="card">
+      <div class="month">
+        <button id="prevMonth" aria-label="上個月">‹</button>
+        <strong id="monthLabel"></strong>
+        <button id="nextMonth" aria-label="下個月">›</button>
+      </div>
+      <div class="totals">
+        <div><span>支出</span><b id="sumExp" class="exp"></b></div>
+        <div><span>收入</span><b id="sumInc" class="inc"></b></div>
+        <div><span>結餘</span><b id="sumBal"></b></div>
+      </div>
+    </div>
+    <div class="card" id="catCard">
+      <div style="font-size:13px;color:var(--muted);margin-bottom:4px">支出分類</div>
+      <div id="catBars"></div>
+    </div>
+    <div class="card" id="list"></div>
+  </section>
+</div>
+
+<button id="fab" class="fab hidden" aria-label="新增">＋</button>
+
+<!-- 新增／編輯表單 -->
+<div id="sheetBg" class="sheet-bg hidden">
+  <form id="txForm" class="sheet">
+    <div class="seg">
+      <button type="button" data-type="expense" class="e">支出</button>
+      <button type="button" data-type="income" class="i">收入</button>
+    </div>
+    <label>金額（円）</label>
+    <input id="amount" class="amount-input" type="number" inputmode="numeric" min="1" step="1" required>
+    <label>分類</label>
+    <div id="chips" class="chips"></div>
+    <label>日期</label>
+    <input id="date" type="date" required>
+    <label>備註</label>
+    <input id="note" type="text" maxlength="100" placeholder="例：便利商店午餐">
+    <div id="formMsg" class="msg"></div>
+    <div class="row">
+      <button type="button" id="deleteBtn" class="del hidden">刪除</button>
+      <button type="button" id="cancelBtn">取消</button>
+      <button type="submit" class="primary">儲存</button>
+    </div>
+  </form>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

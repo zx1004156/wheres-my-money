@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#2f6f5e"/>
+  <rect x="136" y="112" width="240" height="288" rx="28" fill="#fff"/>
+  <rect x="176" y="168" width="160" height="22" rx="11" fill="#2f6f5e" opacity=".35"/>
+  <rect x="176" y="222" width="120" height="22" rx="11" fill="#2f6f5e" opacity=".35"/>
+  <text x="256" y="356" text-anchor="middle" font-family="sans-serif" font-size="96" font-weight="700" fill="#2f6f5e">¥</text>
+</svg>
