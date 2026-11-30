@@ -1,5 +1,5 @@
 // 讓網頁本身在沒網路時也能打開
-const CACHE = 'wmm-v2';
+const CACHE = 'wmm-v3';
 const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'manifest.webmanifest', 'icon.svg'];
 const CDN = 'https://cdn.jsdelivr.net/';
 

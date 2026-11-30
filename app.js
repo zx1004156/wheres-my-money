@@ -404,6 +404,20 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && state.userId) flush().then(fetchMonth);
 });
 
+// ===== 白天／黑夜主題 =====
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $('themeBtn').textContent = t === 'dark' ? '☀️' : '🌙';
+  $('themeBtn').title = t === 'dark' ? '切換成白天' : '切換成黑夜';
+  document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#161716' : '#2f6f5e';
+}
+applyTheme(document.documentElement.dataset.theme || 'light');
+$('themeBtn').addEventListener('click', () => {
+  const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('wmm.theme', t); } catch {}
+  applyTheme(t);
+});
+
 // ===== 啟動 =====
 if (DEMO) {
   showMain('demo');
