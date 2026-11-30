@@ -5,6 +5,8 @@ PCとスマホの両方で使える家計簿Webアプリです。
 
 🔗 **https://zx1004156.github.io/wheres-my-money/**
 
+![画面イメージ](docs/screenshot.png)
+
 ## 主な機能
 - 支出・収入の記録（カテゴリ、店名、メモ、日付）
 - 月ごとの集計
