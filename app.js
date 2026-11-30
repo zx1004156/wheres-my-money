@@ -2,7 +2,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
 // ===== 設定 =====
 const CATEGORIES = {
-  expense: ['餐飲', '交通', '日用品', '房租', '水電瓦斯', '通訊', '娛樂', '購物', '醫療', '學習', '其他'],
+  expense: ['外食飲料', '主食', '嘴饞', '日用品', '娛樂', '交通費', '房租水電', '通訊費', '醫療', '保險稅金', '服飾', '學習', '其他'],
   income: ['薪水', '打工', '獎學金', '其他'],
 };
 // ===== 幣別 =====
@@ -225,11 +225,13 @@ function render() {
     }
     const it = document.createElement('div'); it.className = 'item';
     const cat = document.createElement('span'); cat.className = 'cat'; cat.textContent = r.category;
-    const note = document.createElement('span'); note.className = 'note'; note.textContent = r.note || '';
+    const desc = document.createElement('div'); desc.className = 'desc';
+    if (r.store) { const st = document.createElement('span'); st.className = 'store'; st.textContent = r.store; desc.append(st); }
+    if (r.note) { const nt = document.createElement('span'); nt.className = 'note' + (r.store ? '' : ' only'); nt.textContent = r.note; desc.append(nt); }
     const amt = document.createElement('span');
     amt.className = 'amt ' + (r.type === 'expense' ? 'exp' : 'inc');
     amt.textContent = (r.type === 'expense' ? '-' : '+') + money(r.amount, curOf(r));
-    it.append(cat, note);
+    it.append(cat, desc);
     if (pending.has(r.id)) { const p = document.createElement('span'); p.className = 'pending'; p.textContent = '待同步'; it.append(p); }
     it.append(amt);
     it.addEventListener('click', () => openForm(r));
@@ -243,6 +245,9 @@ function setType(type) {
   state.form.type = type;
   if (!CATEGORIES[type].includes(state.form.category)) state.form.category = CATEGORIES[type][0];
   document.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('on', b.dataset.type === type));
+  $('storeLabel').textContent = type === 'income' ? '來源' : '店家';
+  $('store').placeholder = type === 'income' ? '例：公司名' : '例：セブンイレブン';
+  fillStoreList(type);
   const chips = $('chips');
   chips.replaceChildren(...CATEGORIES[type].map((c) => {
     const b = document.createElement('button');
@@ -257,10 +262,34 @@ function setCurrency(cur) {
   state.form.currency = cur;
   $('currency').value = cur;
   const d = CURRENCIES[cur].decimals;
-  $('amount').step = d ? String(10 ** -d) : '1';
   $('amount').inputMode = d ? 'decimal' : 'numeric';
   $('amountLabel').textContent = `金額（${CURRENCIES[cur].label}）`;
 }
+
+// 以前輸入過的店家（依使用次數排序），給自動提示用
+function knownStores(type) {
+  const stat = new Map();   // store -> { n, category, updated }
+  for (const r of state.items.values()) {
+    if (r.type !== type || !r.store) continue;
+    const s = stat.get(r.store) || { n: 0, category: r.category, updated: '' };
+    s.n++;
+    if ((r.updated_at || '') >= s.updated) { s.updated = r.updated_at || ''; s.category = r.category; }
+    stat.set(r.store, s);
+  }
+  return stat;
+}
+function fillStoreList(type) {
+  const stat = knownStores(type);
+  $('storeList').replaceChildren(...[...stat.entries()]
+    .sort((a, b) => b[1].n - a[1].n)
+    .map(([name]) => new Option('', name)));
+}
+// 選了以前用過的店家 → 自動帶入上次的分類
+$('store').addEventListener('change', () => {
+  if (state.editing) return;
+  const s = knownStores(state.form.type).get($('store').value.trim());
+  if (s && CATEGORIES[state.form.type].includes(s.category)) { state.form.category = s.category; setType(state.form.type); }
+});
 
 function openForm(row = null) {
   state.editing = row;
@@ -273,17 +302,19 @@ function openForm(row = null) {
   const inMonth = today.getFullYear() === state.month.getFullYear() && today.getMonth() === state.month.getMonth();
   $('date').value = row?.date || (inMonth ? ymd(today) : ymd(state.month));
   $('note').value = row?.note || '';
+  $('store').value = row?.store || '';
   $('formMsg').textContent = '';
   $('deleteBtn').classList.toggle('hidden', !row);
   $('sheetBg').classList.remove('hidden');
-  setTimeout(() => $('amount').focus(), 50);
+  setTimeout(() => $('store').focus(), 50);
 }
 function closeForm() { $('sheetBg').classList.add('hidden'); state.editing = null; }
 
 $('txForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const d = CURRENCIES[state.form.currency].decimals;
-  const amount = Math.round(parseFloat($('amount').value) * 10 ** d) / 10 ** d;
+  const raw = $('amount').value.replace(/[,，\s]/g, '').replace(/[０-９．]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  const amount = Math.round(parseFloat(raw) * 10 ** d) / 10 ** d;
   if (!(amount > 0)) { $('formMsg').textContent = '請輸入金額'; return; }
   const now = new Date().toISOString();
   const row = {
@@ -293,6 +324,7 @@ $('txForm').addEventListener('submit', (e) => {
     amount,
     currency: state.form.currency,
     category: state.form.category,
+    store: $('store').value.trim() || null,
     note: $('note').value.trim() || null,
     date: $('date').value,
     created_at: state.editing?.created_at || now,

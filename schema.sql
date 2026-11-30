@@ -10,6 +10,7 @@ create table if not exists public.transactions (
   currency    text not null default 'JPY'
               check (currency ~ '^[A-Z]{3}$'),           -- ISO 幣別代碼：JPY / TWD / USD …
   category    text not null,
+  store       text,                                      -- 店家／收入來源
   note        text,
   date        date not null,
   created_at  timestamptz not null default now(),
@@ -18,6 +19,7 @@ create table if not exists public.transactions (
 
 -- 舊版（沒有幣別欄位）升級用，新建的話不影響
 alter table public.transactions add column if not exists currency text not null default 'JPY';
+alter table public.transactions add column if not exists store text;
 
 create index if not exists transactions_user_date_idx
   on public.transactions (user_id, date);
